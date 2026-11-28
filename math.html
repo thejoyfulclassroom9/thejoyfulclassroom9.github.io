@@ -39,6 +39,12 @@
     <div class="grille" id="grilleActivites"></div>
   </section>
 
+  <section aria-labelledby="t-strat">
+    <h2 id="t-strat" class="section-titre">Jeux de stratégie pour 2 joueurs</h2>
+    <p class="section-intro">Pense plusieurs coups à l'avance et devine le plan de ton adversaire.</p>
+    <div class="grille" id="grilleStrategie"></div>
+  </section>
+
   <section aria-labelledby="t-sites">
     <h2 id="t-sites" class="section-titre">Sites à explorer</h2>
     <p class="section-intro">Tous gratuits. Ils s'ouvrent dans un nouvel onglet, le site de la classe reste ouvert.</p>
@@ -67,6 +73,11 @@ var ACTIVITES = [
     description: "Pratique tes tables, trouve le fait caché, attrape les ballons, construis le barrage et bats le Raton Mélangeur. Colorie ta grille en vert!" }
 ];
 
+var STRATEGIE = [
+  { icone: "torii", titre: "Onitama", lien: "onitama/", niveaux: "3e à 6e année", date: "2026-11-28",
+    raisons: ["Capture le maître adverse ou amène ton maître sur son arche", "5 cartes de mouvement qui changent de main à chaque tour : prévois ce que tu donnes à l'autre!", "Se joue à deux sur le même écran ou au tableau"] }
+];
+
 var SITES = [
   { icone: "ecran", titre: "Alloprof", lien: "https://www.alloprof.qc.ca/",
     raisons: ["Des fiches et des vidéos qui suivent le programme du Québec", "Des jeux pour pratiquer chaque notion", "De l'aide gratuite si tu bloques dans tes devoirs"] },
@@ -87,6 +98,7 @@ var SITES = [
 ];
 /* ========================================================= */
 remplir("grilleActivites", ACTIVITES, "Les activités de M. Stéphane arrivent bientôt!");
+remplir("grilleStrategie", STRATEGIE, "Des jeux de stratégie arrivent bientôt!");
 var el = document.getElementById("grilleSites");
 el.innerHTML = SITES.map(carte).join("");
 </script>
