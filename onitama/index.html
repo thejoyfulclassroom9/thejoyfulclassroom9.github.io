@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onitama</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: duel de maîtres, nocturne, calme et tendu
+   IDEA: le parvis d'un temple de montagne la nuit; cartes = rouleaux de papier washi
+   PICTURE: le plateau de pierre avec ses deux arches (torii) et des pions-sceaux (hanko)
+   COLOUR and TYPE: nuit prune, pierre, vermillon contre indigo; Shippori Mincho + Zen Kaku Gothic
+   LAYOUT: main adverse en haut, plateau au centre, carte d'attente à droite, ta main en bas */
+:root{color-scheme:dark;--bg:#1b1522;--mist:#2c2335;--ink:#f1e8d6;--dim:#b9aec4;--stone:#cdc2ab;--grout:#7d705e;
+--red:#e2472f;--redd:#8f2515;--blue:#4a78d6;--blued:#1d3474;--paper:#f3ead8;--pink:#1d1724;--gold:#e8c97a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+#bg{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 20% 80%,#2a2233,transparent 60%),#15121c}
+#bg::after{content:"";position:absolute;top:0;right:0;height:100%;aspect-ratio:834/724;max-width:100%;background:url(art/bg-accueil.webp) right center/cover no-repeat;
+-webkit-mask-image:linear-gradient(90deg,transparent,#000 30%);mask-image:linear-gradient(90deg,transparent,#000 30%)}
+body.ingame #bg::after{display:none}
+body.ingame #bg{background:linear-gradient(90deg,#0d0a12cc,#0d0a1240 40%,#0d0a1240 60%,#0d0a12aa),#0d0a12 url(art/bg-jeu.webp) center/cover no-repeat}
+#petals{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#petals i{position:absolute;top:-30px;width:12px;height:8px;border-radius:60% 0 60% 0;background:#f2c4cf;opacity:.8;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(-160px,110vh) rotate(720deg)}}
+body.ingame #petals{display:none}
+.logoimg{display:block;width:min(100%,560px);height:auto;margin-left:-14px;filter:drop-shadow(0 4px 14px #000)}
+main{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:16px max(4vw,12px) 40px}
+h1{font:800 clamp(30px,5vw,48px)/1.05 "Shippori Mincho B1",serif;margin:8px 0 2px;letter-spacing:.02em}
+.sub{color:var(--dim);margin:0 0 16px}
+button{font:inherit;cursor:pointer}
+.btn{min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid #ffffff30;background:var(--mist);color:var(--ink);font-weight:700}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+.btn:focus-visible,.cell:focus-visible,.card:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:default}
+input{font:700 18px "Zen Kaku Gothic New",sans-serif;min-height:44px;width:7.5em;padding:8px 12px;border-radius:10px;border:1px solid #ffffff40;background:#00000040;color:var(--ink);text-transform:uppercase;letter-spacing:.2em}
+#lobby{display:grid;grid-template-columns:minmax(0,560px);align-items:center;min-height:calc(100dvh - 40px);max-width:1240px;margin:0 auto;width:100%}
+main{display:flex;flex-direction:column;justify-content:center;min-height:100dvh}
+body.ingame main{display:block;min-height:0}
+#head{text-align:left}
+.heroWrap{position:relative;width:min(100%,560px);justify-self:center}
+.fan{position:absolute;right:-6%;bottom:-8%;width:0;height:0;--cw:150px}
+.fan .card{position:absolute;right:0;bottom:0;pointer-events:none;transform-origin:50% 120%;box-shadow:0 18px 40px #000a}
+.fan .card:nth-child(1){transform:rotate(-24deg) translate(-120px,0)}
+.fan .card:nth-child(2){transform:rotate(-10deg) translate(-50px,-6px)}
+.fan .card:nth-child(3){transform:rotate(5deg)}
+#lobby .acts{display:grid;gap:18px;background:#120d18b8;backdrop-filter:blur(6px);border:1px solid #e8c97a33;border-radius:16px;padding:24px;box-shadow:0 30px 60px #0008}
+#lobby .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#lobby p{margin:0;color:var(--dim)}
+.hero{aspect-ratio:1;width:100%;filter:drop-shadow(0 30px 40px #0009)}
+#game{display:none;height:100vh;height:100dvh;padding:12px;gap:16px;grid-template-columns:minmax(0,1fr) 250px;
+--cw:clamp(128px,10vw,200px);--bs:min(calc(100dvh - 116px),calc(100vw - 250px - 2*var(--cw) - 100px))}
+body.ingame #head{display:none}
+body.ingame main{max-width:none;padding:0}
+.stage{display:grid;grid-template-columns:var(--cw) auto var(--cw);gap:18px;align-items:center;justify-content:center;min-height:0}
+.hand{display:flex;flex-direction:column;gap:12px}
+.hand.top{align-self:start}.hand.bot{align-self:end}
+.boardwrap{display:grid;gap:6px;justify-items:center}
+.who{display:flex;align-items:center;gap:8px;font-weight:700;justify-content:center;min-height:24px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block}
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:1.1%;padding:11.6%;width:var(--bs);height:var(--bs);
+background:url(art/cadre.webp) center/100% 100%;border-radius:4px;box-shadow:0 40px 80px #000d}
+.panel{display:flex;flex-direction:column;gap:14px;min-height:0;background:#120d18c4;backdrop-filter:blur(8px);border:1px solid #e8c97a33;border-radius:14px;padding:16px;box-shadow:0 20px 50px #0008}
+.who img{width:26px;height:26px;filter:drop-shadow(0 2px 3px #000a)}.who{text-shadow:0 2px 6px #000}
+.logo{font:800 30px/1 "Shippori Mincho B1",serif;margin:0}
+.cell{position:relative;border:0;border-radius:3px;padding:0;background:#3a3036 url(art/case.webp) center/cover;box-shadow:inset 0 0 22px #0007,inset 0 -4px 0 #0004;cursor:pointer}
+.cell:nth-child(odd){background-position:left top}.cell:nth-child(3n){background-position:right bottom}
+.cell.temple{background-image:url(art/case-temple.webp);background-position:center}
+.cell.last{box-shadow:inset 0 0 22px #0007,inset 0 0 0 3px #e8c97a99}
+.cell.sel{box-shadow:inset 0 0 0 4px var(--gold),0 0 24px #e8c97a88}
+.cell.tgt::after{content:"";position:absolute;inset:37%;border-radius:50%;background:#1b1522bb;box-shadow:0 0 0 3px #e8c97acc,0 0 18px #e8c97a;animation:pulse 1.4s ease-in-out infinite}
+.cell.tgt.cap::after{inset:5%;background:none;border:4px solid #e2472f;box-shadow:0 0 22px #e2472f}
+@keyframes pulse{50%{transform:scale(.8);opacity:.75}}
+.cell .pc{position:absolute;inset:8%;width:84%;height:84%;filter:drop-shadow(0 8px 6px #000b);transition:transform .2s;pointer-events:none}
+.cell .pc.s{inset:13%;width:74%;height:74%}
+.cell.sel .pc{transform:translateY(-6px) scale(1.06);filter:drop-shadow(0 16px 10px #000b)}
+.card{position:relative;width:var(--cw,160px);border:0;border-radius:10px;padding:calc(var(--cw,160px)*.06);background:var(--paper);color:var(--pink);display:grid;grid-template-columns:1fr auto;gap:2px 6px;
+box-shadow:0 10px 24px #0007;text-align:left;transition:transform .2s, box-shadow .2s}
+.card .kj{font:800 calc(var(--cw,160px)*.24)/1 "Shippori Mincho B1",serif;align-self:center}
+.card .nm{grid-column:1/-1;font-weight:700;font-size:max(13px,calc(var(--cw,160px)*.09));display:flex;align-items:center;gap:6px}
+.card .st{width:10px;height:10px;border-radius:50%;flex:none}
+.card .art{grid-column:2;grid-row:1;width:calc(var(--cw,160px)*.44);height:calc(var(--cw,160px)*.44);display:grid;place-items:center}
+.card .art img{width:100%;height:100%;object-fit:contain}
+.card .art b{font:800 30px/1 "Shippori Mincho B1",serif;color:#1d172430}
+.card .g{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-top:4px}
+.card .g i{aspect-ratio:1;background:#e4d8c0;border-radius:2px}
+.card .g i.c{background:var(--pink)}
+.card .g i.m{background:var(--mv,#5a4a66)}
+.card.opp{transform:rotate(180deg)}
+.stage.spin{transition:transform .9s cubic-bezier(.65,0,.35,1);transform:rotate(180deg)}
+#sideCard .card.turn{transition:transform .9s cubic-bezier(.65,0,.35,1);transform:rotate(360deg)}
+.snap,.snap *{transition:none!important}
+.card.pick{transform:translateY(-8px);box-shadow:0 0 0 3px var(--gold),0 14px 28px #0008}
+.card.dead{opacity:.82;cursor:default}
+.side{display:grid;gap:6px;justify-items:center;color:var(--dim);font-size:14px;--cw:clamp(128px,9vw,170px)}
+#status{font-weight:700;font-size:17px;min-height:52px;margin:0}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+#log{list-style:none;padding:0;margin:0;color:var(--dim);font-size:13px;display:grid;gap:2px;overflow:auto;min-height:0;flex:1}
+.bar .btn{padding:8px 12px}
+#modal{position:fixed;inset:0;z-index:5;display:none;place-items:center;background:#0009;padding:16px}
+#modal .box{background:var(--mist);border:1px solid #ffffff25;border-radius:16px;padding:26px;max-width:420px;text-align:center;display:grid;gap:14px}
+#modal h2{font:800 32px/1.1 "Shippori Mincho B1",serif;margin:0}
+.code{font:800 44px/1 "Shippori Mincho B1",serif;letter-spacing:.2em;color:var(--gold)}
+.note{font-size:14px;color:var(--dim)}
+@media(max-width:760px){#lobby{grid-template-columns:1fr;min-height:0}.heroWrap{max-width:330px;margin-bottom:40px}.fan{--cw:100px}
+.fan .card:nth-child(1){transform:rotate(-24deg) translate(-80px,0)}.fan .card:nth-child(2){transform:rotate(-10deg) translate(-34px,-4px)}}
+@media(max-width:900px),(max-aspect-ratio:1/1){#game{height:auto;grid-template-columns:1fr;--cw:min(40vw,150px);--bs:min(94vw,58vh)}
+.stage{grid-template-columns:1fr;justify-items:center}.hand{flex-direction:row}.hand.top,.hand.bot{align-self:center}
+.side{grid-auto-flow:column;align-items:center}#log{max-height:160px}}
+/* règles */
+#rules{position:fixed;inset:0;z-index:8;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:linear-gradient(#120d18e8,#120d18f4),#120d18 url(art/bg-jeu.webp) center/cover}
+#rules[hidden]{display:none}
+.rtop{display:flex;justify-content:space-between;align-items:center;padding:14px 4vw 0}
+.rtop h2{font:800 clamp(22px,2vw,30px)/1 "Shippori Mincho B1",serif;margin:0;color:var(--dim)}
+.rpages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}
+.rpages::-webkit-scrollbar{display:none}
+.rp{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:4vw;align-items:center;padding:1vh 5vw;overflow-y:auto}
+.rp.col{grid-template-columns:1fr;align-content:center;justify-items:center;text-align:center}
+.rp h3{font:800 clamp(32px,3.8vw,62px)/1.05 "Shippori Mincho B1",serif;margin:0 0 .45em}
+.rp h3 small{display:block;font-size:.45em;color:var(--gold);letter-spacing:.05em;margin-bottom:.3em}
+.rp p,.rp li{font-size:clamp(17px,1.55vw,26px);line-height:1.45;margin:0 0 .5em}
+.rp ol{padding-left:1.2em;margin:0}.rp li{margin-bottom:.45em}
+.rp b{color:var(--gold)}
+.ill{display:flex;gap:clamp(16px,3vw,56px);flex-wrap:wrap;justify-content:center;align-items:center}
+.fig{margin:0;display:grid;gap:10px;justify-items:center;text-align:center;max-width:var(--m)}
+.fig figcaption{font-size:clamp(15px,1.25vw,21px);line-height:1.35;color:#e9dfcf}
+.fig figcaption b{display:block;font:800 1.15em "Shippori Mincho B1",serif;color:#fff}
+.mb{--m:clamp(170px,17vw,320px);width:var(--m);padding:5%;border-radius:8px;background:#2b1b14 url(art/cadre.webp) center/100% 100%;box-shadow:0 20px 40px #000a}
+.mb.big{--m:clamp(220px,26vw,460px)}
+.mg{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:3%;aspect-ratio:1;padding:4%}
+.mc{position:relative;border-radius:2px;background:url(art/case.webp) center/cover;box-shadow:inset 0 0 10px #0007}
+.mc.tp{background-image:url(art/case-temple.webp)}
+.mc img{position:absolute;inset:8%;width:84%;height:84%;filter:drop-shadow(0 4px 3px #000a)}
+.mc img.s{inset:14%;width:72%;height:72%}
+.mc.t::after{content:"";position:absolute;inset:34%;border-radius:50%;background:#1b1522cc;box-shadow:0 0 0 2px #e8c97a,0 0 12px #e8c97a}
+.mc.x::after{content:"";position:absolute;inset:4%;border-radius:50%;border:3px solid #e2472f;box-shadow:0 0 14px #e2472f}
+.mc.f{box-shadow:inset 0 0 0 3px var(--gold)}
+.mg svg{position:absolute;inset:4%;width:92%;height:92%;pointer-events:none;overflow:visible}
+#rules .card{pointer-events:none;opacity:1}
+.flow{display:grid;grid-template-columns:auto auto auto;gap:clamp(10px,1.6vw,28px);align-items:center;justify-items:center;--cw:clamp(96px,8.2vw,150px)}
+.flow .lbl{font-size:clamp(14px,1.1vw,19px);color:var(--dim);text-align:center}
+.flow .hand{flex-direction:row;gap:8px}
+.flow .arrow{font:800 clamp(26px,2.6vw,44px)/1 serif;color:var(--gold)}
+.flow .card.hl{box-shadow:0 0 0 4px var(--gold),0 10px 24px #0008}
+.flow .row-t{grid-column:1/-1;font:800 clamp(18px,1.6vw,26px) "Shippori Mincho B1",serif;justify-self:start;color:#fff}
+.rnav{display:flex;justify-content:center;align-items:center;gap:18px;padding:10px 4vw 18px}
+#rDots{display:flex;gap:10px}#rDots i{width:12px;height:12px;border-radius:50%;background:#ffffff40}#rDots i.on{background:var(--gold)}
+@media(max-width:900px){.rp{grid-template-columns:1fr;align-content:start}.flow{--cw:84px}}
+/* images v3 */
+.card{background:var(--paper) url(art/papier-carte.webp) center/cover;overflow:visible}
+.card .g i{background:#d9cbad99}
+.card .back{position:absolute;inset:0;border-radius:inherit;background:url(art/dos-carte.webp) center/cover;opacity:0;pointer-events:none;box-shadow:0 0 0 1px #0002}
+.btn{border:16px solid transparent;border-image:url(art/plaque.webp) 52 fill / 14px stretch;background:none;padding:6px 14px;min-height:44px;color:#f1e8d6;text-shadow:0 1px 3px #000}
+.btn:hover:not(:disabled){filter:brightness(1.25)}
+.btn.main{border:0;border-image:none;background:url(art/trait.webp) center/100% 100% no-repeat;padding:16px 40px;color:#fff;font-size:18px;text-shadow:0 2px 4px #0009}
+.who{position:relative;isolation:isolate;padding:2px 28px;min-height:34px;text-shadow:0 1px 3px #000,0 0 8px #000}
+.who img{width:28px;height:28px;margin:-4px 0;filter:drop-shadow(0 2px 3px #000a)}
+.who.turn::before{content:"";position:absolute;inset:-6px -14px;background:url(art/trait.webp) center/100% 100% no-repeat;z-index:-1;opacity:.95}
+.who.turn.blue::before{filter:hue-rotate(218deg) saturate(1.3)}
+.splash{position:absolute;inset:-45%;width:190%;height:190%;pointer-events:none;z-index:3}
+#mbox.win{max-width:min(94vw,1150px);width:100%;padding:0;background:none;border:0;gap:16px}
+.vic{position:relative;border-radius:12px;overflow:hidden;box-shadow:0 40px 90px #000;animation:ink 1.2s cubic-bezier(.2,.7,.2,1) both}
+.vic>img{display:block;width:100%;max-height:74vh;object-fit:cover;animation:zoom 6s ease-out both}
+.vt{position:absolute;left:0;right:0;bottom:0;padding:60px 32px 22px;background:linear-gradient(#efe6d600,#efe6d6 55%);color:#1d1724;display:flex;gap:18px;align-items:center;text-align:left}
+.vt img{width:96px;height:96px;filter:drop-shadow(0 4px 6px #0006)}
+.vt h2{font:800 clamp(34px,5vw,60px)/1 "Shippori Mincho B1",serif;margin:0}
+.vt p{margin:6px 0 0;font-size:18px}
+@keyframes ink{from{clip-path:circle(0% at 50% 55%)}to{clip-path:circle(80% at 50% 55%)}}
+@keyframes zoom{from{transform:scale(1.12)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.vic,.vic>img{animation:none}}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="petals" aria-hidden="true"></div>
+<main>
+
+ <section id="lobby">
+  <div style="display:grid;gap:22px"><header id="head"><h1 style="margin:0"><img class="logoimg" src="art/logo.webp" alt="Onitama"></h1>
+ <p class="sub" style="font-size:18px;margin:0;color:#e9dfcf;text-shadow:0 2px 8px #000">Le duel au temple. Capture le maître adverse<br>ou mène ton maître jusqu'à son arche.</p></header>
+  <div class="acts">
+   <div class="row"><button class="btn main" id="bLocal" style="font-size:22px;padding:18px 56px">Jouer</button><button class="btn" id="bRules">Règles du jeu</button></div>
+   <p>Deux joueurs, un seul écran. Le jeu pivote après chaque coup.</p>
+  </div></div>
+ </section>
+
+ <section id="game">
+  <div class="stage" id="stage">
+   <div class="hand top" id="oppHand"></div>
+   <div class="boardwrap"><div class="who" id="oppWho"></div><div id="board" role="grid" aria-label="Plateau"></div><div class="who" id="myWho"></div></div>
+   <div class="hand bot" id="myHand"></div>
+  </div>
+  <aside class="panel">
+   <h2 class="logo" style="margin:-6px 0 -10px"><img class="logoimg" src="art/logo.webp" alt="Onitama" style="width:100%;margin:0"></h2>
+   <p id="status"></p>
+   <div class="side"><span>Carte en attente</span><div id="sideCard"></div><span id="sideFor"></span></div>
+   <div class="bar"><button class="btn" id="bPass" hidden>Passer (échanger la carte choisie)</button><button class="btn main" id="bAgain" hidden>Revanche</button><button class="btn" id="bRules2">Règles</button><button class="btn" id="bFlip" hidden>Rotation auto : oui</button><button class="btn" id="bQuit">Quitter</button></div>
+   <ol id="log"></ol>
+  </aside>
+ </section>
+</main>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="rules" hidden role="dialog" aria-modal="true" aria-label="Règles du jeu">
+ <div class="rtop"><h2>Règles du jeu</h2><button class="btn" id="rClose">Fermer</button></div>
+ <div class="rpages" id="rPages"></div>
+ <div class="rnav"><button class="btn" id="rPrev">Précédent</button><div id="rDots"></div><button class="btn main" id="rNext">Suivant</button></div>
+</div>
+
+<script>
+{
+const CARDS={
+ tiger:{n:"Tigre",k:"虎",s:"blue",m:[[0,2],[0,-1]]},
+ dragon:{n:"Dragon",k:"龍",s:"red",m:[[-2,1],[2,1],[-1,-1],[1,-1]]},
+ frog:{n:"Grenouille",k:"蛙",s:"red",m:[[-2,0],[-1,1],[1,-1]]},
+ rabbit:{n:"Lapin",k:"兎",s:"blue",m:[[2,0],[1,1],[-1,-1]]},
+ crab:{n:"Crabe",k:"蟹",s:"blue",m:[[0,1],[-2,0],[2,0]]},
+ elephant:{n:"Éléphant",k:"象",s:"red",m:[[-1,1],[1,1],[-1,0],[1,0]]},
+ goose:{n:"Oie",k:"鵞",s:"blue",m:[[-1,1],[-1,0],[1,0],[1,-1]]},
+ rooster:{n:"Coq",k:"鶏",s:"red",m:[[1,1],[-1,0],[1,0],[-1,-1]]},
+ monkey:{n:"Singe",k:"猿",s:"blue",m:[[-1,1],[1,1],[-1,-1],[1,-1]]},
+ mantis:{n:"Mante",k:"蟷",s:"red",m:[[-1,1],[1,1],[0,-1]]},
+ horse:{n:"Cheval",k:"馬",s:"red",m:[[0,1],[-1,0],[0,-1]]},
+ ox:{n:"Bœuf",k:"牛",s:"blue",m:[[0,1],[1,0],[0,-1]]},
+ crane:{n:"Grue",k:"鶴",s:"blue",m:[[0,1],[-1,-1],[1,-1]]},
+ boar:{n:"Sanglier",k:"猪",s:"red",m:[[0,1],[-1,0],[1,0]]},
+ eel:{n:"Anguille",k:"鰻",s:"blue",m:[[-1,1],[-1,-1],[1,0]]},
+ cobra:{n:"Cobra",k:"蛇",s:"red",m:[[1,1],[1,-1],[-1,0]]}
+};
+/* Images des animaux : mettre le chemin du fichier, ex. tiger:"art/tiger.png" */
+const ART=Object.fromEntries(["tiger","dragon","frog","rabbit","crab","elephant","goose","rooster","monkey","mantis","horse","ox","crane","boar","eel","cobra"].map(k=>[k,"art/"+k+".webp"]));
+const TEAM={red:{n:"Rouge",c:"var(--red)"},blue:{n:"Bleu",c:"var(--blue)"}};
+const other=c=>c==="red"?"blue":"red";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const TORII0='<svg class="torii" viewBox="0 0 100 100"><path d="M6 20 Q50 8 94 20 L92 28 Q50 18 8 28Z M14 36 H86 V42 H14Z M24 26 H32 V96 H24Z M68 26 H76 V96 H68Z M46 30 H54 V40 H46Z" fill="#2a1f2d"/></svg>';
+
+function seal(p){
+ const red=p==="R"||p==="r",master=p==="R"||p==="B";
+ return `<img class="pc${master?"":" s"}" src="art/pion-${red?"rouge":"bleu"}-${master?"maitre":"eleve"}.webp" alt="">`;
+}
+
+/* ---------- règles ---------- */
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newState(seats,round){
+ const d=shuffle(Object.keys(CARDS));
+ const b=Array(25).fill(null);
+ ["b","b","B","b","b"].forEach((p,i)=>b[i]=p);
+ ["r","r","R","r","r"].forEach((p,i)=>b[20+i]=p);
+ return{v:1,board:b,hands:{red:[d[0],d[1]],blue:[d[2],d[3]]},side:d[4],turn:CARDS[d[4]].s,winner:null,last:null,log:[],seats:seats||{red:null,blue:null},rev:0,round:round||1};
+}
+const owns=(p,c)=>p&&(c==="red"?p==="R"||p==="r":p==="B"||p==="b");
+function targets(s,color,card,from){
+ const out=[];const r=Math.floor(from/5),c=from%5;
+ for(const[dx,dy]of CARDS[card].m){
+  const tc=color==="red"?c+dx:c-dx,tr=color==="red"?r-dy:r+dy;
+  if(tc<0||tc>4||tr<0||tr>4)continue;const t=tr*5+tc;
+  if(!owns(s.board[t],color))out.push(t);
+ }return out;
+}
+function anyMove(s,color){return s.hands[color].some(cd=>s.board.some((p,i)=>owns(p,color)&&targets(s,color,cd,i).length))}
+const sq=i=>"abcde"[i%5]+(5-Math.floor(i/5));
+function play(s,card,from,to){
+ const n=structuredClone(s),me=s.turn,p=n.board[from],cap=n.board[to];
+ if(from!=null){n.board[to]=p;n.board[from]=null}
+ const h=n.hands[me];h[h.indexOf(card)]=s.side;n.side=card;n.turn=other(me);
+ n.last=from!=null?{from,to,cap:!!cap}:null;n.rev=(s.rev||0)+1;
+ const txt=from!=null?`${TEAM[me].n} · ${CARDS[card].n} · ${sq(from)}→${sq(to)}${cap?" ✕":""}`:`${TEAM[me].n} passe et échange ${CARDS[card].n}`;
+ n.log=[txt,...(s.log||[])].slice(0,40);
+ if(cap==="R"||cap==="B")n.winner={c:me,how:"stone"};
+ else if((p==="R"&&to===2)||(p==="B"&&to===22))n.winner={c:me,how:"stream"};
+ return n;
+}
+function valid(s){
+ try{if(!s||s.v!==1||!Array.isArray(s.board)||s.board.length!==25)return false;
+  if(!s.board.every(p=>p===null||["r","R","b","B"].includes(p)))return false;
+  const cs=[...s.hands.red,...s.hands.blue,s.side];if(cs.length!==5||!cs.every(k=>CARDS.hasOwnProperty(k)))return false;
+  return s.turn==="red"||s.turn==="blue";}catch(e){return false}
+}
+
+/* ---------- état local ---------- */
+let anim=false,lastKey=null,lastRound;
+let S=null,mode=null,me=null,uid=null,db=null,unsub=null,ref=null,ui={card:null,from:null},busy=false,readOnly=false;
+
+/* ---------- rendu ---------- */
+function cardHTML(k,cls,color){
+ const c=CARDS[k];let g="";
+ for(let r=0;r<5;r++)for(let col=0;col<5;col++){
+  const dx=col-2,dy=2-r;const m=c.m.some(([a,b])=>a===dx&&b===dy);
+  g+=`<i class="${r===2&&col===2?"c":m?"m":""}"></i>`;
+ }
+ return `<button class="card ${cls}" data-k="${k}" style="--mv:${TEAM[color].c}" aria-label="Carte ${c.n}">
+  <span class="kj">${c.k}</span><span class="art">${ART[k]?`<img src="${ART[k]}" alt="">`:`<b>${c.k}</b>`}</span>
+  <span class="nm">${c.n}<span class="st" style="background:${TEAM[c.s].c}" title="Sceau ${TEAM[c.s].n}"></span></span><span class="g">${g}</span><span class="back"></span></button>`;
+}
+let localView="red",autoFlip=true;
+function view(){return mode==="local"?localView:(me||"red")}
+function rects(){const m={};document.querySelectorAll(".card[data-k]").forEach(el=>{m[el.dataset.k]={r:el.getBoundingClientRect(),rot:el.classList.contains("opp")?180:0}});return m}
+const calm=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+function render(opt){
+ if(!S)return;
+ const deal=S.round!==lastRound&&!calm();lastRound=S.round;
+ const before=(opt&&opt.noFlip)||calm()||deal?null:rects();
+ const v=view(),o=other(v),flip=v==="blue";
+ const active=!S.winner&&(mode==="local"||S.turn===me)&&!readOnly;
+ const cur=S.turn;
+ const legal=new Set();
+ if(active&&ui.card&&ui.from!=null)targets(S,cur,ui.card,ui.from).forEach(t=>legal.add(t));
+ let html="";
+ for(let d=0;d<25;d++){
+  const i=flip?24-d:d,p=S.board[i];
+  const cls=["cell",(i===2||i===22)?"temple":"",S.last&&(S.last.from===i||S.last.to===i)?"last":"",ui.from===i?"sel":"",legal.has(i)?"tgt":"",legal.has(i)&&p?"cap":""].join(" ");
+  html+=`<button class="${cls}" data-i="${i}" aria-label="${sq(i)}${p?" pion":""}">${p?seal(p):""}</button>`;
+ }
+ $("board").innerHTML=html;
+ const mine=mode==="local"?cur:v;
+ $("myHand").innerHTML=S.hands[v].map(k=>cardHTML(k,(active&&v===cur&&ui.card===k?"pick":"")+(v!==cur||!active?" dead":""),v)).join("");
+ $("oppHand").innerHTML=S.hands[o].map(k=>cardHTML(k,"opp"+(mode==="local"&&o===cur&&ui.card===k?" pick":"")+(mode!=="local"||o!==cur?" dead":""),o)).join("");
+ $("sideCard").innerHTML=cardHTML(S.side,(cur===o?"opp ":"")+"dead",cur);
+ $("sideFor").textContent="pour "+TEAM[cur].n;
+ const lab=(c,you)=>`<img src="art/pion-${c==="red"?"rouge":"bleu"}-maitre.webp" alt="">${TEAM[c].n}${you?" (toi)":""}${S.turn===c&&!S.winner?" · à jouer":""}`;
+ $("myWho").innerHTML=lab(v,mode==="online");
+ $("oppWho").innerHTML=lab(o,false);
+ $("myWho").className="who"+(S.turn===v&&!S.winner?" turn":"")+(v==="blue"?" blue":"");
+ $("oppWho").className="who"+(S.turn===o&&!S.winner?" turn":"")+(o==="blue"?" blue":"");
+ const stuck=active&&!anyMove(S,cur);
+ $("bPass").hidden=!stuck;$("bAgain").hidden=!S.winner||readOnly;$("bPass").disabled=!ui.card;
+ let st;
+ if(S.winner)st=`${TEAM[S.winner.c].n} gagne par la ${S.winner.how==="stone"?"Voie de la Pierre (maître capturé)":"Voie du Ruisseau (arche atteinte)"}.`;
+ else if(mode==="online"&&!S.seats.blue)st="En attente de l'adversaire…";
+ else if(readOnly)st="Tu regardes la partie (lecture seule).";
+ else if(!active)st=`Au tour de ${TEAM[cur].n}.`;
+ else if(stuck)st="Aucun coup possible : choisis une carte à échanger, puis passe.";
+ else st=`${mode==="local"?TEAM[cur].n+" : ":""}${!ui.card?"choisis une carte":ui.from==null?"choisis un pion":"choisis une case"}.`;
+ $("status").textContent=st;
+ if(before)document.querySelectorAll(".card[data-k]").forEach(el=>{
+  const b=before[el.dataset.k];if(!b)return;const a=el.getBoundingClientRect();
+  const dx=b.r.left+b.r.width/2-(a.left+a.width/2),dy=b.r.top+b.r.height/2-(a.top+a.height/2);
+  if(Math.abs(dx)+Math.abs(dy)<14)return;
+  const r1=el.classList.contains("opp")?180:0,sc=b.r.width/a.width;
+  el.style.zIndex=6;
+  el.animate([{transform:`translate(${dx}px,${dy}px) scale(${sc}) rotate(${b.rot}deg)`,boxShadow:"0 30px 50px #000a"},{transform:`translate(0,0) scale(1) rotate(${r1}deg)`}],{duration:700,easing:"cubic-bezier(.65,0,.35,1)"}).onfinish=()=>{el.style.zIndex=""};
+ });
+ const lk=S.last?S.rev+":"+S.last.from+">"+S.last.to:null;
+ if(lk&&lk!==lastKey&&lastKey!==undefined&&!(opt&&opt.noFlip)&&!calm()){
+  const pc=document.querySelector(`.cell[data-i="${S.last.to}"] .pc`),fc=document.querySelector(`.cell[data-i="${S.last.from}"]`),tc=document.querySelector(`.cell[data-i="${S.last.to}"]`);
+  if(pc&&fc&&tc){const f=fc.getBoundingClientRect(),t=tc.getBoundingClientRect();
+   pc.animate([{transform:`translate(${f.left-t.left}px,${f.top-t.top}px) scale(1.15)`},{transform:"translate(0,-14px) scale(1.15)",offset:.7},{transform:"none"}],{duration:520,easing:"ease-in-out"})}
+ }
+ if(lk&&lk!==lastKey&&lastKey!==undefined&&S.last.cap&&!calm()){
+  const tc=document.querySelector(`.cell[data-i="${S.last.to}"]`);
+  if(tc){const im=document.createElement("img");im.src="art/eclaboussure.webp";im.className="splash";im.alt="";tc.appendChild(im);tc.style.zIndex=5;
+   im.animate([{transform:"scale(.2) rotate(0deg)",opacity:0},{transform:"scale(.2)",opacity:0,offset:.35},{transform:"scale(1) rotate(25deg)",opacity:1,offset:.55},{transform:"scale(1.25) rotate(35deg)",opacity:0}],{duration:1500,easing:"ease-out",fill:"forwards"}).onfinish=()=>{im.remove();tc.style.zIndex=""}}
+ }
+ lastKey=lk;
+ if(deal){
+  const b=$("board").getBoundingClientRect(),bx=b.left+b.width/2,by=b.top+b.height/2;
+  anim=true;let n=0;
+  document.querySelectorAll("#game .card[data-k]").forEach((el,i)=>{
+   const a=el.getBoundingClientRect(),dx=bx-(a.left+a.width/2),dy=by-(a.top+a.height/2),r=el.classList.contains("opp")?180:0;
+   const t={duration:1150,delay:i*140,easing:"cubic-bezier(.5,0,.3,1)",fill:"backwards"};
+   el.animate([{transform:`translate(${dx}px,${dy}px) rotate(${r+30}deg) scale(.5)`},{transform:`rotate(${r}deg) scaleX(1)`,offset:.55},{transform:`rotate(${r}deg) scaleX(0)`,offset:.75},{transform:`rotate(${r}deg) scaleX(1)`}],t);
+   el.querySelector(".back").animate([{opacity:1},{opacity:1,offset:.75},{opacity:0,offset:.7501},{opacity:0}],t);n=i;
+  });
+  setTimeout(()=>{anim=false},1150+n*140);
+ }
+ $("log").innerHTML="";(S.log||[]).slice(0,12).forEach(t=>{const li=document.createElement("li");li.textContent=t;$("log").appendChild(li)});
+ if(S.winner)showEnd();else if(mode==="online"&&!S.seats.blue&&S.seats.red===uid)showWait();else hideModal();
+}
+
+/* ---------- interactions ---------- */
+function canAct(){return S&&!anim&&!S.winner&&!readOnly&&(mode==="local"||S.turn===me)}
+document.addEventListener("click",e=>{
+ const card=e.target.closest(".card"),cell=e.target.closest(".cell");
+ if(card&&canAct()){
+  const k=card.dataset.k;if(!S.hands[S.turn].includes(k))return;
+  ui.card=ui.card===k?null:k;render();return;
+ }
+ if(cell&&canAct()){
+  const i=+cell.dataset.i;
+  if(owns(S.board[i],S.turn)){ui.from=ui.from===i?null:i;render();return}
+  if(ui.card&&ui.from!=null&&targets(S,S.turn,ui.card,ui.from).includes(i))commit(play(S,ui.card,ui.from,i));
+ }
+});
+$("bPass").onclick=()=>{if(canAct()&&ui.card&&!anyMove(S,S.turn))commit(play(S,ui.card,null,null))};
+async function commit(n){
+ ui={card:null,from:null};
+ if(mode==="local"){S=n;render();
+  if(autoFlip&&!n.winner&&n.turn!==localView){anim=true;setTimeout(()=>spin(n.turn),calm()?0:720)}return}
+ if(busy)return;busy=true;S=n;render();
+ try{await ref.set(n)}catch(err){
+  if(err&&err.code==="invalid_argument"){readOnly=true;toast("Ton accès ne permet pas de jouer. Le propriétaire doit te donner le rôle Contributeur.")}
+  else toast("Le coup n'a pas été enregistré. Réessaie.");
+ }finally{busy=false}
+}
+
+function spin(to){
+ const st=$("stage"),sc=document.querySelector("#sideCard .card");
+ const done=()=>{const g=$("game");g.classList.add("snap");st.classList.remove("spin");localView=to;render({noFlip:true});void g.offsetWidth;g.classList.remove("snap");anim=false;render({noFlip:true})};
+ if(calm()||!autoFlip){done();return}
+ let fired=false;const fin=()=>{if(fired)return;fired=true;done()};
+ st.addEventListener("transitionend",e=>{if(e.target===st)fin()});setTimeout(fin,1150);
+ requestAnimationFrame(()=>{st.classList.add("spin");if(sc&&sc.classList.contains("opp"))sc.classList.add("turn")});
+}
+/* ---------- modales ---------- */
+function modal(html,win){$("mbox").innerHTML=html;$("mbox").className="box"+(win?" win":"");$("modal").style.display="grid"}
+function hideModal(){$("modal").style.display="none"}
+function toast(t){modal(`<p>${esc(t)}</p><button class="btn" id="mOk">OK</button>`);$("mOk").onclick=hideModal}
+function showWait(){
+ modal(`<h2>Partie créée</h2><p>Envoie ce code à ton adversaire :</p><div class="code">${esc(ref.id)}</div>
+ <button class="btn" id="mCopy">Copier le lien</button><p class="note">Il ouvre cette même page, entre le code et clique sur Rejoindre.</p><button class="btn" id="mLeave">Annuler</button>`);
+ $("mCopy").onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split("#")[0]+"#"+ref.id);$("mCopy").textContent="Copié !"}catch(e){$("mCopy").textContent="Copie refusée : note le code"}};
+ $("mLeave").onclick=leave;
+}
+let winShown=null;
+function showEnd(){
+ const key=S.round+":"+S.rev;if(winShown===key)return;winShown=key;
+ setTimeout(()=>{if(!S||!S.winner)return;endModal()},calm()?0:950);
+}
+function endModal(){
+ const w=S.winner.c,mine=mode==="online"&&w===me,stone=S.winner.how==="stone";
+ const title=mode==="local"||me==null?TEAM[w].n+" gagne!":mine?"Victoire!":"Défaite…";
+ modal(`<div class="vic"><img src="art/victoire-${stone?"pierre":"ruisseau"}.webp" alt=""><div class="vt"><img src="art/pion-${w==="red"?"rouge":"bleu"}-maitre.webp" alt=""><div><h2 style="color:${w==="red"?"#b8301c":"#24418f"}">${title}</h2>
+ <p>${stone?"Voie de la Pierre : le maître adverse est tombé.":"Voie du Ruisseau : le maître a atteint l'arche adverse."}</p></div></div></div>
+ <div class="bar"><button class="btn main" id="mAgain">Revanche</button><button class="btn" id="mSee">Voir le plateau</button><button class="btn" id="mLeave">Quitter</button></div>`,true);
+ $("mAgain").onclick=()=>{const n=newState(S.seats,(S.round||1)+1);n.rev=(S.rev||0)+1;commit(n)};
+ $("mSee").onclick=hideModal;$("mLeave").onclick=leave;
+}
+
+/* ---------- parties ---------- */
+function show(g){$("lobby").style.display=g?"none":"grid";$("game").style.display=g?"grid":"none";document.body.classList.toggle("ingame",!!g);lastKey=undefined;lastRound=undefined}
+function startLocal(){if(unsub)unsub();mode="local";localView=null;me=null;readOnly=false;S=newState();localView=S.turn;ui={card:null,from:null};show(true);$("bFlip").hidden=false;render()}
+$("bFlip").onclick=()=>{autoFlip=!autoFlip;$("bFlip").textContent="Rotation auto : "+(autoFlip?"oui":"non");if(autoFlip&&S&&S.turn!==localView)spin(S.turn)};
+function code(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ";let s="";for(let i=0;i<4;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+async function create(){
+ if(!db||!uid)return;
+ const c=code();ref=db.doc("games/"+c);
+ const s=newState({red:uid,blue:null});
+ try{await ref.set(s)}catch(e){$("lobbyMsg").textContent=e&&e.code==="invalid_argument"?"Ton accès ne permet pas de créer une partie.":"Impossible de créer la partie. Réessaie.";return}
+ me="red";follow(c,s);
+}
+async function join(c){
+ if(!db||!uid)return;c=(c||"").toUpperCase().replace(/[^A-Z]/g,"");
+ if(c.length!==4){$("lobbyMsg").textContent="Le code a 4 lettres.";return}
+ ref=db.doc("games/"+c);$("lobbyMsg").textContent="Recherche de la partie…";
+ let snap;try{snap=await ref.get()}catch(e){$("lobbyMsg").textContent="Serveur injoignable. Réessaie.";return}
+ if(!snap.exists||!valid(snap.data())){$("lobbyMsg").textContent="Aucune partie avec ce code.";return}
+ const s=structuredClone(snap.data());
+ if(s.seats.red===uid)me="red";else if(s.seats.blue===uid)me="blue";
+ else if(!s.seats.blue){try{await ref.update({seats:{blue:uid}});s.seats.blue=uid;me="blue"}catch(e){me=null;readOnly=true}}
+ else{me=null;readOnly=true}
+ follow(c,s);
+}
+function follow(c,s){
+ mode="online";S=s;ui={card:null,from:null};show(true);render();
+ try{history.replaceState(null,"","#"+c)}catch(e){location.hash=c}
+ if(unsub)unsub();
+ const t=setTimeout(()=>{$("status").textContent="Connexion lente : la partie n'est peut-être pas à jour."},10000);
+ unsub=ref.onSnapshot(snap=>{
+  if(!snap.metadata.fromCache)clearTimeout(t);
+  if(!snap.exists)return;const d=snap.data();if(!valid(d))return;
+  if(d.rev!==S.rev||d.round!==S.round||JSON.stringify(d.seats)!==JSON.stringify(S.seats)){S=structuredClone(d);ui={card:null,from:null};render()}
+ },()=>{clearTimeout(t);$("status").textContent="Connexion perdue. Recharge la page pour reprendre (le code est gardé)."});
+}
+function leave(){$("bFlip").hidden=true;if(unsub)unsub();unsub=null;S=null;mode=null;me=null;readOnly=false;hideModal();try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}show(false)}
+$("bQuit").onclick=leave;
+$("bAgain").onclick=()=>{if(S&&S.winner){const n=newState(S.seats,(S.round||1)+1);n.rev=(S.rev||0)+1;commit(n)}};
+$("bLocal").onclick=startLocal;
+
+/* ---------- règles ---------- */
+function mini(o){
+ let h="";
+ for(let i=0;i<25;i++){const p=(o.p||{})[i];
+  const cl=["mc",(i===2||i===22)?"tp":"",(o.t||[]).includes(i)?"t":"",(o.x||[]).includes(i)?"x":"",o.f===i?"f":""].join(" ");
+  h+=`<div class="${cl}">${p?`<img class="${p==="R"||p==="B"?"":"s"}" src="art/pion-${p==="R"||p==="r"?"rouge":"bleu"}-${p==="R"||p==="B"?"maitre":"eleve"}.webp" alt="">`:""}</div>`}
+ const ar=(o.a||[]).map(([a,b])=>{const x1=a%5+.5,y1=Math.floor(a/5)+.5,x2=b%5+.5,y2=Math.floor(b/5)+.5,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
+  const sx=x1+ux*.3,sy=y1+uy*.3,ex=x2-ux*.32,ey=y2-uy*.32;
+  return `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#e8c97a" stroke-width=".11" stroke-linecap="round"/><path d="M${ex+ux*.18} ${ey+uy*.18} L${ex-uy*.16-ux*.05} ${ey+ux*.16-uy*.05} L${ex+uy*.16-ux*.05} ${ey-ux*.16-uy*.05}Z" fill="#e8c97a"/>`}).join("");
+ return `<div class="mb${o.big?" big":""}"><div class="mg">${h}<svg viewBox="0 0 5 5">${ar}</svg></div></div>`;
+}
+const START={0:"b",1:"b",2:"B",3:"b",4:"b",20:"r",21:"r",22:"R",23:"r",24:"r"};
+function buildRules(){
+ const fig=(b,t,c)=>`<figure class="fig" style="--m:${b.includes("big")?"clamp(220px,26vw,460px)":"clamp(170px,17vw,320px)"}">${b}<figcaption><b>${t}</b>${c}</figcaption></figure>`;
+ const p1=`<section class="rp col"><div><h3><small>1 · Le but</small>Deux façons de gagner</h3>
+  <p>Chaque joueur a <b>1 maître</b> (師) et <b>4 élèves</b> (弟). Le maître commence sur son arche, la case du torii.</p></div>
+  <div class="ill">${fig(mini({p:START}),"Le départ","Rouge en bas, Bleu en haut.")}
+  ${fig(mini({p:{7:"B",12:"R",1:"b",3:"b",21:"r"},a:[[12,7]],x:[7],f:12}),"Voie de la Pierre","Capture le maître adverse avec n'importe quel pion.")}
+  ${fig(mini({p:{7:"R",13:"b",20:"r",0:"b"},a:[[7,2]],t:[2],f:7}),"Voie du Ruisseau","Amène ton maître sur l'arche de l'adversaire.")}</div></section>`;
+ const p2=`<section class="rp"><div><h3><small>2 · Bouger</small>La carte décide du mouvement</h3>
+  <ol><li>Choisis <b>une de tes 2 cartes</b>.</li><li>Bouge <b>un seul pion</b> (maître ou élève) comme la carte le montre. Le carré noir, c'est ton pion.</li>
+  <li>Tu arrives sur un pion adverse? <b>Tu le captures.</b></li><li>Interdit : sortir du plateau ou aller sur ton propre pion.</li></ol></div>
+  <div class="ill"><div style="--cw:clamp(150px,13vw,240px)">${cardHTML("tiger","dead","red")}</div>
+  ${fig(mini({p:{12:"r",2:"b",22:"R",0:"b"},a:[[12,2],[12,17]],t:[17],x:[2],f:12,big:1}),"Avec le Tigre","L'élève peut sauter 2 cases devant (et capturer) ou reculer d'une case.")}</div></section>`;
+ const c=(k,x)=>cardHTML(k,x||"dead","red");
+ const p3=`<section class="rp"><div><h3><small>3 · Échanger</small>Les cartes voyagent</h3>
+  <p>Après ton coup, la carte que tu viens de jouer va <b>en attente</b> : ton adversaire la recevra après son tour. Toi, tu prends la carte qui attendait.</p>
+  <p>Réfléchis : <b>tu donnes ta carte à l'autre!</b></p>
+  <p><b>Qui commence?</b> Regarde le sceau de la carte en attente au départ : <span style="color:var(--red)">●</span> Rouge commence, <span style="color:var(--blue)">●</span> Bleu commence.</p>
+  <p><b>Aucun coup possible?</b> Tu passes, mais tu échanges quand même une carte.</p></div>
+  <div class="flow"><div class="row-t">Avant ton coup</div>
+   <div><div class="hand">${c("tiger","dead hl")}${c("crab")}</div><div class="lbl">Ta main : tu joues le Tigre</div></div><div class="arrow">⇄</div>
+   <div>${c("cobra")}<div class="lbl">En attente</div></div>
+   <div class="row-t">Après ton coup</div>
+   <div><div class="hand">${c("cobra","dead hl")}${c("crab")}</div><div class="lbl">Tu as pris le Cobra</div></div><div class="arrow">→</div>
+   <div>${cardHTML("tiger","dead","blue")}<div class="lbl">Le Tigre attend l'adversaire</div></div></div></section>`;
+ $("rPages").innerHTML=p1+p2+p3;
+ $("rDots").innerHTML="<i></i><i></i><i></i>";
+}
+let rPage=0;
+function rGo(i){const w=$("rPages").clientWidth;rPage=Math.max(0,Math.min(2,i));$("rPages").scrollTo({left:rPage*w,behavior:calm()?"auto":"smooth"});rSync()}
+function rSync(){[...$("rDots").children].forEach((d,i)=>d.classList.toggle("on",i===rPage));$("rPrev").disabled=rPage===0;$("rNext").textContent=rPage===2?"À vous de jouer!":"Suivant"}
+function openRules(){if(!$("rPages").children.length)buildRules();$("rules").hidden=false;rPage=0;$("rPages").scrollLeft=0;rSync();$("rNext").focus()}
+function closeRules(){$("rules").hidden=true}
+$("rPages").addEventListener("scroll",()=>{const w=$("rPages").clientWidth;const i=Math.round($("rPages").scrollLeft/w);if(i!==rPage){rPage=i;rSync()}},{passive:true});
+$("rNext").onclick=()=>rPage===2?closeRules():rGo(rPage+1);
+$("rPrev").onclick=()=>rGo(rPage-1);
+$("rClose").onclick=closeRules;
+$("bRules").onclick=openRules;$("bRules2").onclick=openRules;
+document.addEventListener("keydown",e=>{if($("rules").hidden)return;if(e.key==="ArrowRight")rGo(rPage+1);else if(e.key==="ArrowLeft")rGo(rPage-1);else if(e.key==="Escape")closeRules()});
+/* ---------- pétales ---------- */
+if(!matchMedia("(prefers-reduced-motion: reduce)").matches){let h="";for(let i=0;i<18;i++)h+=`<i style="left:${Math.random()*110}%;animation-duration:${9+Math.random()*10}s;animation-delay:${-Math.random()*18}s;transform:scale(${.6+Math.random()*.7})"></i>`;$("petals").innerHTML=h}
+
+}
+</script>
+</body>
+</html>
